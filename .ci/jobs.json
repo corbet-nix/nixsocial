@@ -2,7 +2,7 @@
   "schema": 1,
   "generator": "ccid render v1",
   "tool_revision": "",
-  "manifest_sha256": "eaa8b3981bca8abf9606bac8b79d35bdc51a758b1499c72bd27933307da90c11",
+  "manifest_sha256": "f6881948ebbded0449f739827b92241407a9491c72c31172ce857f82ceb94758",
   "jobs": {
     "heavy": {
       "job": "heavy",
@@ -26,6 +26,7 @@
       "scheduler": "forgejo",
       "checks": [
         "native",
+        "eval",
         "list"
       ],
       "workflow": "ci",
