@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: MIT OR Apache-2.0
+# Shared ccid runner; coverage selectors are explicit.
+schema = 1
+project = "nixsocial"
+
+[checks.native]
+kind = "nix"
+mode = "native"
+
+[checks.eval]
+kind = "nix"
+mode = "eval"
+
+[checks.list]
+kind = "nix"
+mode = "list"
+
+[checks.all-systems]
+kind = "nix"
+mode = "all-systems"
+
+[render]
+render_schema = 2
+
+[jobs.verify]
+scheduler = "forgejo"
+runs_on = "linux"
+checks = ["native", "list"]
+workflow = "ci"
+command = ["bash", ".ci/run-cached.sh"]
+
+# Multi-architecture evaluation by hand: it needs more memory than the per-push verify,
+# so it runs on request and before a release.
+[jobs.heavy]
+scheduler = "forgejo"
+runs_on = "linux"
+checks = ["all-systems"]
+workflow = "heavy"
+command = ["bash", ".ci/run-cached.sh"]
+events = ["manual"]
