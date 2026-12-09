@@ -1,54 +1,105 @@
 # nixsocial
 
-Social publishing clients and services, declared per host.
+Public Nix mechanism for social publishing clients and services declared per host. It is one
+of a family of `nix*` repositories that each own one concern of a NixOS fleet, and it owns
+the module surface: options, package wiring, and the per-host installation shape.
 
-**Status: scaffold.** The implementation repository (`c*`) is not selected yet. This
-repository owns the public mechanism — options, packaging, and the per-host installation
-shape — and deliberately installs nothing until the implementation lands.
+**Status: scaffold.** The implementation is not selected yet. The module exposes a single
+enable option and deliberately installs nothing: the `config` block is empty, so enabling
+the module changes no packages, services, or units. Values such as identities, accounts,
+endpoints, and secret references are not stored here.
 
-## Where it sits
+## Family integration
 
-| Layer | Repository | Owns |
+This flake has one input: `nixpkgs` (nixos-unstable). It takes no sibling `nix*` repository
+as a flake input, and no sibling `nix*` repository lists it as an input. Integration with
+the rest of the family is therefore limited to importing the module outputs below.
+
+## Options
+
+The module defines the option namespace `nixsocial`.
+
+| Option | Type | Default | Purpose |
+|---|---|---|---|
+| `nixsocial.enable` | boolean | `false` | Whether to enable nixsocial social publishing. |
+
+`nixsocial.enable` is declared with `lib.mkEnableOption`. When true, the module evaluates an
+empty `config` block; the package, service, and provider-selection options will be added
+when an implementation is chosen.
+
+## Flake outputs
+
+| Output | Value |
+|---|---|
+| `nixosModules.default` | `./modules/nixsocial.nix` |
+| `homeManagerModules.default` | `./modules/nixsocial.nix` |
+| `systemManagerModules.default` | `./modules/nixsocial.nix` |
+| `checks.x86_64-linux.module-eval` | Evaluation check for the module |
+| `formatter.x86_64-linux` | `nixfmt-rfc-style` |
+
+The flake declares `x86_64-linux` as its only system. It has no `packages` or `lib`
+outputs.
+
+## Usage
+
+```nix
+{
+  inputs.nixsocial.url = "git+https://git.corbet.ch/corbet-nix/nixsocial-corbet-ch.git?allRefs=1";
+
+  outputs = { self, nixpkgs, nixsocial, ... }: {
+    nixosConfigurations.host-a = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        nixsocial.nixosModules.default
+        { nixsocial.enable = true; }
+      ];
+    };
+  };
+}
+```
+
+The same module file is exported for Home Manager and system-manager, so a consumer can
+import `nixsocial.homeManagerModules.default` or `nixsocial.systemManagerModules.default`
+instead of the NixOS output. The option path remains `nixsocial.enable` in each case.
+
+## Checks and CI
+
+The only flake check is `checks.x86_64-linux.module-eval`. It evaluates the module together
+with `{ nixsocial.enable = true; }` using `lib.evalModules`, asserts that
+`config.nixsocial.enable` is true, and builds a derivation that touches `$out`. It verifies
+that the module surface evaluates; it does not build or run any publishing software.
+
+Checks are selected in `.ci/ccid.toml` and executed by the shared ccid runner through
+`.ci/run-cached.sh`, which runs `ccid cached --repo "$PWD" --check <name>` for each selected
+check. The selectors are:
+
+| Selector | Mode | Job |
 |---|---|---|
-| Implementation | `corbet-media/<c*>` | The publishing engine, provider adapters, approval and receipt logic |
-| Mechanism | `corbet-nix/nixsocial-corbet-ch` | Public Nix options, package wiring, per-host installation |
-| Values | `corbet-infra` (`social.nix`) | Identities, accounts, endpoints, secret references, host choices |
+| `native` | `nix` / `native` | `verify` |
+| `eval` | `nix` / `eval` | `verify` |
+| `list` | `nix` / `list` | `verify` |
+| `all-systems` | `nix` / `all-systems` | `heavy` |
 
-The split is deliberate: this repository is public and contains no account IDs, tokens,
-provider secrets, or per-launch content. Those arrive from a values declaration.
-
-## What belongs here
-
-- Module options for installing and configuring the social publishing client(s).
-- Package wiring for the selected implementation.
-- A catalogue of supported clients/providers, when there is more than one.
-- Evaluation checks proving the module surface is coherent.
-
-## What does not belong here
-
-- Posting credentials or OAuth client secrets.
-- Account handles, identity mappings, or per-host values.
-- Launch copy, media, or receipts.
-- Provider app registrations.
+The `verify` job runs the selection `native,eval,list` on pushes to `main`, pull requests,
+and manual dispatch. The `heavy` job runs `all-systems` on manual dispatch only; it evaluates
+all declared systems, currently just `x86_64-linux`. Both jobs run on the `linux` Forgejo
+runner. `.forgejo/workflows/ci.yml` and `.forgejo/workflows/heavy.yml` are generated by
+`ccid render`; edit `.ci/ccid.toml`, not the workflows.
 
 ## Repository layout
 
 | Path | Purpose |
 |---|---|
-| `flake.nix` | Flake entry point; module outputs and evaluation checks |
-| `modules/nixsocial.nix` | The public module surface (stub until the `c*` is chosen) |
-| `checks/` | Evaluation checks (reserved; the first check is inline in `flake.nix`) |
-| `.ci/` | ccid check selection and the shared cached runner |
-| `.forgejo/workflows/` | Forgejo adapters generated by `ccid render` |
-
-## CI
-
-Checks are selected through `.ci/ccid.toml` and run by the pinned shared ccid runner on a
-trusted worker. The default selection is `native,list`; the multi-architecture evaluation
-is manual (`heavy`).
-
-`ci.yml` and `heavy.yml` are generated by `ccid render` — edit `.ci/ccid.toml`, not the
-workflows.
+| `flake.nix` | Flake entry point: module outputs, evaluation check, formatter |
+| `modules/nixsocial.nix` | The public module surface (`nixsocial.enable` only) |
+| `.ci/ccid.toml` | Check selectors and job definitions |
+| `.ci/jobs.json` | Rendered job manifest |
+| `.ci/run-cached.sh` | Runner invoked by the CI jobs to execute the selected checks |
+| `.ci/README.md` | Notes on CI selection and the runner |
+| `.forgejo/workflows/` | Generated Forgejo workflow adapters (`ci.yml`, `heavy.yml`) |
+| `flake.lock` | Locked `nixpkgs` input |
+| `.prototools` | `moon` version pin used by the runner |
+| `LICENSE-MIT`, `LICENSE-APACHE` | Licence texts |
 
 ## Wiki
 
