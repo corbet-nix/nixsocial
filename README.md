@@ -44,7 +44,7 @@ outputs.
 
 ```nix
 {
-  inputs.nixsocial.url = "git+https://git.corbet.ch/corbet-nix/nixsocial-corbet-ch.git?allRefs=1";
+  inputs.nixsocial.url = "git+https://git.corbet.ch/corbet-nix/nixsocial.git?allRefs=1";
 
   outputs = { self, nixpkgs, nixsocial, ... }: {
     nixosConfigurations.host-a = nixpkgs.lib.nixosSystem {
@@ -104,7 +104,7 @@ runner. `.forgejo/workflows/ci.yml` and `.forgejo/workflows/heavy.yml` are gener
 ## Wiki
 
 Design notes and open decisions live in the repository wiki:
-<https://forge.corbet.ch/corbet-nix/nixsocial-corbet-ch/wiki>.
+<https://forge.corbet.ch/corbet-nix/nixsocial/wiki>.
 
 ## License
 
